@@ -1,9 +1,9 @@
 import re
-from typing import List
+from typing import List, Optional, Dict, Any, Union
 
 
 class ASRDataSeg:
-    def __init__(self, text, start_time, end_time):
+    def __init__(self, text: str, start_time: Union[int, float], end_time: Union[int, float]):
         self.text = text
         self.start_time = start_time
         self.end_time = end_time
@@ -13,7 +13,7 @@ class ASRDataSeg:
         return f"{self._ms_to_srt_time(self.start_time)} --> {self._ms_to_srt_time(self.end_time)}"
 
     @staticmethod
-    def _ms_to_srt_time(ms) -> str:
+    def _ms_to_srt_time(ms: Union[int, float]) -> str:
         """Convert milliseconds to SRT time format (HH:MM:SS,mmm)"""
         total_seconds, milliseconds = divmod(ms, 1000)
         minutes, seconds = divmod(total_seconds, 60)
@@ -24,7 +24,7 @@ class ASRDataSeg:
         """Convert to LRC timestamp format"""
         return f"[{self._ms_to_lrc_time(self.start_time)}]"
 
-    def _ms_to_lrc_time(self, ms) -> str:
+    def _ms_to_lrc_time(self, ms: Union[int, float]) -> str:
         seconds = ms / 1000
         minutes, seconds = divmod(seconds, 60)
         return f"{int(minutes):02}:{seconds:.2f}"
@@ -53,7 +53,7 @@ class ASRData:
         """Convert to plain text subtitle format (without timestamps)"""
         return "\n".join(seg.transcript for seg in self.segments)
 
-    def to_srt(self, save_path=None) -> str:
+    def to_srt(self, save_path: Optional[str] = None) -> str:
         """Convert to SRT subtitle format"""
         srt_text = "\n".join(
             f"{n}\n{seg.to_srt_ts()}\n{seg.transcript}\n"
@@ -73,7 +73,7 @@ class ASRData:
         """Convert to ASS subtitle format"""
         raise NotImplementedError("ASS format conversion not implemented yet")
 
-    def to_json(self) -> dict:
+    def to_json(self) -> Dict[str, Any]:
         result_json = {}
         for i, segment in enumerate(self.segments, 1):
             # 检查是否有换行符
@@ -90,18 +90,18 @@ class ASRData:
             }
         return result_json
 
-    def merge_segments(self, start_index: int, end_index: int, merged_text: str = None):
-            """合并从 start_index 到 end_index 的段（包含）。"""
-            if start_index < 0 or end_index >= len(self.segments) or start_index > end_index:
-                raise IndexError("无效的段索引。")
-            merged_start_time = self.segments[start_index].start_time
-            merged_end_time = self.segments[end_index].end_time
-            if merged_text is None:
-                merged_text = ''.join(seg.text for seg in self.segments[start_index:end_index+1])
-            merged_seg = ASRDataSeg(merged_text, merged_start_time, merged_end_time)
-            # 替换 segments[start_index:end_index+1] 为 merged_seg
-            # self.segments[start_index:end_index+1] = [merged_seg]
-            return merged_seg
+    def merge_segments(self, start_index: int, end_index: int, merged_text: Optional[str] = None) -> ASRDataSeg:
+        """合并从 start_index 到 end_index 的段（包含）。"""
+        if start_index < 0 or end_index >= len(self.segments) or start_index > end_index:
+            raise IndexError("无效的段索引。")
+        merged_start_time = self.segments[start_index].start_time
+        merged_end_time = self.segments[end_index].end_time
+        if merged_text is None:
+            merged_text = ''.join(seg.text for seg in self.segments[start_index:end_index+1])
+        merged_seg = ASRDataSeg(merged_text, merged_start_time, merged_end_time)
+        # 替换 segments[start_index:end_index+1] 为 merged_seg
+        # self.segments[start_index:end_index+1] = [merged_seg]
+        return merged_seg
 
     def merge_with_next_segment(self, index: int) -> None:
         """合并指定索引的段与下一个段。"""
@@ -121,11 +121,11 @@ class ASRData:
         # 删除下一个段
         del self.segments[index + 1]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.to_txt()
 
 
-def from_srt(srt_str: str) -> 'ASRData':
+def from_srt(srt_str: str) -> ASRData:
     """
     从SRT格式的字符串创建ASRData实例。
 
@@ -165,7 +165,7 @@ def from_srt(srt_str: str) -> 'ASRData':
 
     return ASRData(segments)
 
-def from_vtt(vtt_str: str) -> 'ASRData':
+def from_vtt(vtt_str: str) -> ASRData:
     """
     从VTT格式的字符串创建ASRData实例, 去除不必要的样式和HTML信息。
 
